@@ -70,6 +70,19 @@ const result = yield* call(myFunction, arg1, arg2);
 const data = yield* call([obj, obj.method], arg1); // Method call
 ```
 
+### Abort-aware API Calls
+
+Use `callWithAbort` to pass an `AbortSignal` to a cooperative operation. Saga cancellation aborts the signal; non-cooperative promises may continue running, and cancellation is not a cleanup barrier.
+
+```typescript
+import { callWithAbort } from "@themislib/themis/saga";
+
+function* loadItems() {
+  const response = yield* callWithAbort((signal) => fetch("/api/items", { signal }));
+  // The caller owns any application state updates.
+}
+```
+
 ### `put` — Dispatch an Action
 
 ```typescript
