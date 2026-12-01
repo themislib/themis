@@ -1,6 +1,7 @@
 export { waitFor } from './slices/store-utility/sagas/waitFor';
 export { debounceSaga } from './utils/sagas/debounce-saga';
 export { callWithAbort } from './utils/sagas/call-with-abort';
+export { fetchSaga } from './utils/sagas/fetch-saga';
 export { retryWithTimeout } from './utils/sagas/retry-with-timeout';
 export type { RetryWithTimeoutOptions, RetryWithTimeoutOutcome } from './utils/sagas/retry-with-timeout';
 export { wrapStreamingGenerator } from './utils/sagas/wrap-async-generator';

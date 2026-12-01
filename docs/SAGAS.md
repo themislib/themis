@@ -74,13 +74,21 @@ const data = yield* call([obj, obj.method], arg1); // Method call
 
 Use `callWithAbort` to pass an `AbortSignal` to a cooperative operation. Saga cancellation aborts the signal; non-cooperative promises may continue running, and cancellation is not a cleanup barrier.
 
+Use `fetchSaga` for native fetch calls. It returns the native `Response`, including for non-2xx statuses, without reading or parsing the body. Saga cancellation aborts a pending fetch, but it does not cover body reads after the helper returns; use `callWithAbort` around both fetch and body reading when they need one cancellation lifetime.
+
 ```typescript
-import { callWithAbort } from "@themislib/themis/saga";
+import { callWithAbort, fetchSaga } from "@themislib/themis/saga";
 
 function* loadItems() {
-  const response = yield* callWithAbort((signal) => fetch("/api/items", { signal }));
+  const response = yield* fetchSaga("/api/items");
   // The caller owns any application state updates.
 }
+```
+
+For example, keep the entire body read within `callWithAbort` when it must share the saga cancellation lifetime:
+
+```typescript
+const items = yield* callWithAbort((signal) => fetch("/api/items", { signal }).then((response) => response.json()));
 ```
 
 ### `put` — Dispatch an Action
