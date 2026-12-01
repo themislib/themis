@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.4.0 - 2026-12-01
+
+- Added abort-aware `callWithAbort` and typed `fetchSaga` helpers, preserving native fetch arguments, caller signals, cross-realm Request support, and saga cancellation behavior.
+- Added pending GET/HEAD fetch sharing with independent consumer cancellation, last-consumer transport abort, response cloning without completed-result caching, and cleanup of cancelled-consumer context.
+- Added a discoverable Core fetchSaga skill with routing and executable documentation and package-release regression coverage.
+
 ## 0.3.3 - 2026-09-29
 
 - Corrected the testing skill's bound async-action success expectation to include the request sequence number, preserving the runtime contract.
