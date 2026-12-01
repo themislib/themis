@@ -3,7 +3,7 @@ import { callWithAbort } from "./call-with-abort";
 
 type FetchInput = Parameters<typeof fetch>[0];
 type Consumer = { resolve: (response: Response) => void; reject: (error: unknown) => void };
-type PendingFetch = { controller: AbortController; consumers: Set<Consumer>; pending: boolean };
+type PendingFetch = { controller?: AbortController; consumers: Set<Consumer>; pending: boolean };
 
 const pendingFetches = new Map<string, PendingFetch>();
 const requestIds = new WeakMap<object, number>();
@@ -145,6 +145,13 @@ function settle(key: string, entry: PendingFetch, outcome: { response: Response 
   }
 }
 
+function observeTransport(key: string, entry: PendingFetch, transport: Promise<Response>) {
+  transport.then(
+    (response) => settle(key, entry, { response }),
+    (error: unknown) => settle(key, entry, { error }),
+  );
+}
+
 function sharedFetch(input: FetchInput, shared: NonNullable<ReturnType<typeof shareableRequest>>, sagaSignal: AbortSignal) {
   const { key, fetchInit, callerSignal } = shared;
   if (callerSignal?.aborted) return Promise.reject(callerSignal.reason);
@@ -166,7 +173,9 @@ function sharedFetch(input: FetchInput, shared: NonNullable<ReturnType<typeof sh
       consumer.reject(reason);
       if (entry.pending && entry.consumers.size === 0) {
         evict(key, entry);
-        entry.controller.abort(reason);
+        const controller = entry.controller!;
+        delete entry.controller;
+        controller.abort(reason);
       }
     };
     const callerAbort = () => abandon(callerSignal!.reason);
@@ -179,10 +188,7 @@ function sharedFetch(input: FetchInput, shared: NonNullable<ReturnType<typeof sh
   });
   if (!existing && entry.consumers.size > 0) {
     try {
-      Promise.resolve(fetch(input, { ...fetchInit, signal: entry.controller.signal })).then(
-        (response) => settle(key, entry, { response }),
-        (error: unknown) => settle(key, entry, { error }),
-      );
+      observeTransport(key, entry, Promise.resolve(fetch(input, { ...fetchInit, signal: entry.controller!.signal })));
     } catch (error) {
       settle(key, entry, { error });
     }

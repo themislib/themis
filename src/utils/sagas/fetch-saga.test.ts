@@ -584,6 +584,33 @@ describe("fetchSaga", () => {
     await Promise.all([first.toPromise(), second.toPromise(), fresh.toPromise()]);
   });
 
+  it.each(["resolve", "reject"] as const)("preserves an abort-time Request replacement after abandoned %s", async (settlement) => {
+    const { fetchMock, transports } = controlledFetch();
+    const input = new Request("https://example.test/abort-time-replacement");
+    const first = startFetch(input, { signal: null });
+    const second = startFetch(input, { signal: null });
+    const signal = transports[0].signal;
+    let replacement!: ReturnType<typeof startFetch>;
+    signal.addEventListener("abort", () => { replacement = startFetch(input, { signal: null }); }, { once: true });
+    first.cancel();
+    expect(signal.aborted).toBe(false);
+    second.cancel();
+    expect(signal.aborted).toBe(true);
+    const reason = signal.reason;
+    expect(reason.name).toBe("AbortError");
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    if (settlement === "resolve") transports[0].resolve(new Response("abandoned"));
+    else transports[0].reject(new Error("abandoned failure"));
+    await Promise.all([first.toPromise(), second.toPromise()]);
+    const joined = startFetch(input, { signal: null });
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(transports[1].signal.aborted).toBe(false);
+    expect(signal.reason).toBe(reason);
+    transports[1].resolve(new Response("replacement"));
+    expect(await Promise.all([replacement, joined].map(async (task) => (await task.toPromise()).text())))
+      .toEqual(["replacement", "replacement"]);
+  });
+
   it.each(["resolve", "reject"] as const)("evicts final cancellation before a stale %s and preserves its replacement", async (settlement) => {
     const { fetchMock, transports } = controlledFetch();
     const caller = new AbortController();
