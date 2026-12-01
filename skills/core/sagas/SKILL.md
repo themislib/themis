@@ -1,10 +1,9 @@
 ---
 name: core/sagas
 description: >-
-  Use when writing typed-redux-saga watchers/workers, assigning ownership and
-  app startup placement, debouncing, retrying with retryWithTimeout, or using
-  wrapStreamingGenerator. Route native fetch calls to core/fetch-saga and
-  lifecycle/crash/restart mechanics to core/saga-manager.
+  Use for typed-redux-saga watchers/workers, app saga ownership/startup, debounce,
+  retryWithTimeout, and wrapStreamingGenerator. Route native fetch to
+  core/fetch-saga and lifecycle/restarts to core/saga-manager.
 type: sub-skill
 requires:
   - core
