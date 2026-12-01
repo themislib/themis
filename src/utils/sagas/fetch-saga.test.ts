@@ -112,6 +112,71 @@ describe("fetchSaga", () => {
     expect(signal.reason).toBe(reason);
   });
 
+  it.each([
+    { name: "omitted", mode: "omitted", inherits: true },
+    { name: "undefined", mode: "undefined", inherits: true },
+    { name: "null", mode: "null", inherits: false },
+    { name: "override", mode: "override", inherits: false },
+  ].flatMap((testCase) => [false, true].map((preAborted) => ({ ...testCase, preAborted }))))(
+    "preserves Request signals outside the ambient constructor: $name, pre-aborted=$preAborted",
+    async ({ mode, inherits, preAborted }) => {
+      const caller = new AbortController();
+      const override = new AbortController();
+      const request = new Request("https://example.test/api/items", { signal: caller.signal });
+      const originalSignal = request.signal;
+      const reason = new Error("request aborted");
+      if (preAborted) caller.abort(reason);
+      vi.stubGlobal("Request", class extends Request {});
+      expect(request).not.toBeInstanceOf(Request);
+      const fetchMock = stubFetch(new Response(null));
+      const init = mode === "omitted" ? undefined : {
+        signal: mode === "null" ? null : mode === "override" ? override.signal : undefined,
+      };
+
+      await runToCompletion(function* () {
+        return yield* fetchSaga(request, init);
+      });
+      const signal = fetchMock.mock.calls[0][1]!.signal!;
+      expect(signal.aborted).toBe(preAborted && inherits);
+      caller.abort(reason);
+      expect(signal.aborted).toBe(inherits);
+      if (inherits) expect(signal.reason).toBe(reason);
+      if (mode === "override") {
+        const overrideReason = new Error("override aborted");
+        override.abort(overrideReason);
+        expect(signal.aborted).toBe(true);
+        expect(signal.reason).toBe(overrideReason);
+      }
+      expect(request.signal).toBe(originalSignal);
+      expect(fetchMock.mock.calls[0][0]).toBe(request);
+      expect(request.bodyUsed).toBe(false);
+    }
+  );
+
+  it("cancels Requests outside the ambient constructor without aborting the caller", async () => {
+    const caller = new AbortController();
+    const request = new Request("https://example.test/api/items", { signal: caller.signal });
+    const originalSignal = request.signal;
+    vi.stubGlobal("Request", class extends Request {});
+    expect(request).not.toBeInstanceOf(Request);
+    let signal!: AbortSignal;
+    vi.stubGlobal("fetch", vi.fn<typeof fetch>((_input, init) => new Promise<Response>((resolve) => {
+      signal = init!.signal!;
+      signal.addEventListener("abort", () => resolve(new Response(null)), { once: true });
+    })));
+    const task = runSaga({ dispatch: () => {}, getState: () => ({}) }, function* () {
+      yield* fetchSaga(request);
+    });
+
+    await vi.waitFor(() => expect(signal).toBeDefined());
+    task.cancel();
+    await task.toPromise();
+    expect(signal.aborted).toBe(true);
+    expect(caller.signal.aborted).toBe(false);
+    expect(request.signal).toBe(originalSignal);
+    expect(request.signal.aborted).toBe(false);
+  });
+
   it("preserves pre-abort and fetch rejection identity", async () => {
     const reason = new Error("already aborted");
     const caller = new AbortController();

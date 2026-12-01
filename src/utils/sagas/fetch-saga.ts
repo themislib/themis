@@ -1,6 +1,14 @@
 import { type SagaGenerator } from "typed-redux-saga";
 import { callWithAbort } from "./call-with-abort";
 
+function getRequestSignal(input: Parameters<typeof fetch>[0]): AbortSignal | undefined {
+  try {
+    return Reflect.get(Request.prototype, "signal", input) as AbortSignal;
+  } catch {
+    return undefined;
+  }
+}
+
 export function* fetchSaga(...args: Parameters<typeof fetch>): SagaGenerator<Response> {
   const [input, init] = args;
 
@@ -14,7 +22,7 @@ export function* fetchSaga(...args: Parameters<typeof fetch>): SagaGenerator<Res
             signalRead = true;
             const callerSignal = Reflect.get(target, property, target) as AbortSignal | null | undefined;
             const effectiveCallerSignal = callerSignal === undefined
-              ? (input instanceof Request ? input.signal : undefined)
+              ? getRequestSignal(input)
               : callerSignal ?? undefined;
             fetchSignal = effectiveCallerSignal === undefined
               ? sagaSignal
