@@ -3,7 +3,8 @@ name: core/sagas
 description: >-
   Use when writing typed-redux-saga watchers/workers, assigning ownership and
   app startup placement, debouncing, retrying with retryWithTimeout, or using
-  wrapStreamingGenerator. Route lifecycle/crash/restart mechanics to core/saga-manager.
+  wrapStreamingGenerator. Route native fetch calls to core/fetch-saga and
+  lifecycle/crash/restart mechanics to core/saga-manager.
 type: sub-skill
 requires:
   - core
@@ -15,6 +16,8 @@ triggers:
   - debounce saga
   - retryWithTimeout
   - wrapStreamingGenerator
+  - fetchSaga
+  - native fetch in saga
   - typed redux saga
   - typed-redux-saga
 ---
@@ -26,7 +29,7 @@ Use this skill when editing saga code or writing instructions for saga changes. 
 
 - Human guide: `@themislib/themis/docs/SAGAS.md`
 - Public API: `@themislib/themis/saga`; utility leaf exports include `@themislib/themis/utils/sagas/debounce-saga`, `@themislib/themis/utils/sagas/retry-with-timeout`, and `@themislib/themis/utils/sagas/wrap-async-generator`. Store-utility saga internals are implementation context only.
-- Related skills: `core/actions`, `core/state-integrity`, `core/saga-manager`, `core/selector-channels`, `core/wait-for`, `core/testing`
+- Related skills: `core/actions`, `core/state-integrity`, `core/fetch-saga`, `core/saga-manager`, `core/selector-channels`, `core/wait-for`, `core/testing`
 
 ## When to use sagas
 
@@ -71,6 +74,7 @@ Use this skill when editing saga code or writing instructions for saga changes. 
 - Do not add new wrapper-action debounce flows or recommend `debounceSaga`/`debounceWithKeySaga` for new work; those exports remain for compatibility only.
 - For transient failures, use `retryWithTimeout` and branch on all outcomes: `success`, `retries-exhausted`, and `timeout`.
 - For async generators, use `wrapStreamingGenerator` from saga code and handle stream errors locally at the call site if app reporting is needed.
+- For native fetch calls, use `core/fetch-saga` for response status/body handling, request sharing, and cancellation lifetime rules.
 - For saga lifetime placement in components, services, or tests, follow [Application saga startup](#application-saga-startup); per-owner cancellation and whole-Store teardown belong to [Store saga lifecycle](../saga-manager/SKILL.md#store-saga-lifecycle).
 - For saga monitoring, keep the normal constructor shape and pass `new Store(reducers, middleware, { throttledSelectorFrequency, sagaMonitor: true })` or the equivalent `ReactStore`/`StreamingStore` options object.
 - For saga manager crash records and cleanup, read [Core Patterns](../saga-manager/SKILL.md#core-patterns); for auto-restart and backoff, read [Start, stop, restart, and backoff mechanics](../saga-manager/SKILL.md#start-stop-restart-and-backoff-mechanics).
