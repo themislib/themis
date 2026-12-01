@@ -74,7 +74,11 @@ const data = yield* call([obj, obj.method], arg1); // Method call
 
 Use `callWithAbort` to pass an `AbortSignal` to a cooperative operation. Saga cancellation aborts the signal; non-cooperative promises may continue running, and cancellation is not a cleanup barrier.
 
-Use `fetchSaga` for native fetch calls. It returns the native `Response`, including for non-2xx statuses, without reading or parsing the body. Saga cancellation aborts a pending fetch, but it does not cover body reads after the helper returns; use `callWithAbort` around both fetch and body reading when they need one cancellation lifetime.
+Use `fetchSaga` for native fetch calls. It returns a native `Response`, including for non-2xx statuses, without reading or parsing the body. Matching GET/HEAD calls automatically share one pending fetch within the loaded module. Matching includes the effective URL, method, headers (including authorization), credentials and other fetch options, but not consumer signals. Request inputs also require the same Request object because native Requests can carry unexposed transport metadata. Unsafe-to-key options, such as custom accessors/iterators or transport extensions, and other methods use independent fetches.
+
+Each waiting consumer can cancel independently through saga cancellation or its effective caller signal; a caller abort rejects that wait with its original reason. Pre-aborted consumers do not start or join a shared fetch. The transport is aborted only when the last waiting consumer leaves. Remaining consumers receive independently readable Responses, cloned as needed; Response identity is not guaranteed. Cloning tees the body, so a slow or unread consumer can cause buffering.
+
+Sharing ends when fetch delivers a Response, not when its body finishes. Nothing is cached after success, failure or final cancellation. On the shareable GET/HEAD path, caller signals stop controlling the transport and response bodies after delivery, even when only one consumer was waiting. Excluded independent fetches retain native caller-signal body cancellation. Saga cancellation only covers the pending helper call in either case.
 
 ```typescript
 import { callWithAbort, fetchSaga } from "@themislib/themis/saga";
@@ -85,7 +89,7 @@ function* loadItems() {
 }
 ```
 
-For example, keep the entire body read within `callWithAbort` when it must share the saga cancellation lifetime:
+Use native fetch inside `callWithAbort` instead when fetch and body reading need one cancellation lifetime (compose its signal with a caller signal using `AbortSignal.any` when needed):
 
 ```typescript
 const items = yield* callWithAbort((signal) => fetch("/api/items", { signal }).then((response) => response.json()));
