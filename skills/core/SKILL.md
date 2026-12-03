@@ -63,6 +63,7 @@ leaf owns its implementation rules. Loading this index through a leaf's
 | `./actions/SKILL.md` — **Do** and **Async action cues** | `createAction` and `createAsyncAction` action creators. |
 | `./reducers/SKILL.md` — **Do** and **Implementation cues** | `createReducer`, immutable chained reducers, and no-op reference equality behavior. |
 | `./sagas/SKILL.md` — **Do** and **Implementation cues** | typed-redux-saga flows, watchers, debounce, retry/timeout, and side-effect orchestration. |
+| `./fetch-saga/SKILL.md` | Native fetch from sagas, HTTP response handling, request sharing, and cancellation/body lifetime. |
 | `./saga-manager/SKILL.md` — **Store saga lifecycle** and **Start, stop, restart, and backoff mechanics** | `store.runSaga`, per-owner cancellation, whole-Store disposal, and package-owned crash/restart behavior. |
 | `./channel-effects/SKILL.md` | Generic EventChannel consumers for IPC, websocket, or DOM channels. |
 | `./selector-channels/SKILL.md` | Saga reactions to selector value changes. |

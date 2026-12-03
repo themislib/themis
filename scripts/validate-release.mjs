@@ -213,6 +213,7 @@ export const packageMarkdownFiles = [
   "skills/core/debugging/SKILL.md",
   "skills/core/domain-scoped-state/SKILL.md",
   "skills/core/file-structure/SKILL.md",
+  "skills/core/fetch-saga/SKILL.md",
   "skills/core/import-boundaries/SKILL.md",
   "skills/core/local-storage/SKILL.md",
   "skills/core/reducers/SKILL.md",

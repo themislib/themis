@@ -8,6 +8,7 @@ import * as typed from 'typed-redux-saga';
 import * as effects from 'redux-saga/effects';
 import * as actions from '../src/utils/store/create-action';
 import { wrapStreamingGenerator } from '../src/utils/sagas/wrap-async-generator';
+import { fetchSaga } from '../src/saga';
 import { StreamingStore } from '../src/streaming-store';
 import { createReducer } from '../src/utils/store/create-reducer';
 
@@ -343,6 +344,45 @@ describe('documented action payload contract (Core F3)', () => {
   });
 });
 
+describe('documented fetchSaga skill example (Core F7)', () => {
+  const loadItem = evaluate(
+    snippet(skill('fetch-saga'), '## Example'),
+    'return loadItem;',
+    {},
+    { '@themislib/themis/saga': { fetchSaga } },
+  );
+
+  it('executes through the public saga entrypoint and consumes a successful body', async () => {
+    const item = { id: '42', name: 'Example' };
+    const response = new Response(JSON.stringify(item), { status: 200 });
+    const fetchMock = vi.fn(() => Promise.resolve(response));
+    vi.stubGlobal('fetch', fetchMock);
+
+    try {
+      await expect(runSaga({}, loadItem).toPromise()).resolves.toEqual(item);
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+      expect(fetchMock.mock.calls[0][0]).toBe('/api/items/42');
+      expect(response.bodyUsed).toBe(true);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('checks non-2xx status before attempting to consume the body', async () => {
+    const response = new Response(JSON.stringify({ message: 'Missing' }), { status: 404 });
+    const fetchMock = vi.fn(() => Promise.resolve(response));
+    vi.stubGlobal('fetch', fetchMock);
+
+    try {
+      const task = runSaga({ onError: () => {} }, loadItem);
+      await expect(task.toPromise()).rejects.toThrow('Request failed with status 404');
+      expect(response.bodyUsed).toBe(false);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+});
+
 it('type-checks the actual corrected snippets, including the unchanged undefined overloads', () => {
   const typeAssertions = `
     type Same<A, B> = (<T>() => T extends A ? 1 : 2) extends (<T>() => T extends B ? 1 : 2) ? true : false;
@@ -359,6 +399,7 @@ it('type-checks the actual corrected snippets, including the unchanged undefined
   const sources = {
     'actions': snippet(skill('actions'), '### No-payload action') + typeAssertions,
     'mocks': snippet(skill('testing'), '### 1. Mock'),
+    'fetch-saga': snippet(skill('fetch-saga'), '## Example'),
     'stream-skill': snippet(skill('sagas'), '### 5. Consume'),
     'stream-guide': snippet('docs/SAGAS.md', '## Async Generator Streams'),
   };
