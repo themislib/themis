@@ -255,6 +255,30 @@ describe("fetchSaga", () => {
     expect(fetchMock).toHaveBeenCalledOnce();
   });
 
+  it("does not resume the caller after cancellation (skill example)", async () => {
+    let signal!: AbortSignal;
+    vi.stubGlobal("fetch", vi.fn<typeof fetch>((_input, init) => new Promise<Response>((resolve) => {
+      signal = init!.signal!;
+      signal.addEventListener("abort", () => resolve(new Response(null)), { once: true });
+    })));
+    const onError = vi.fn();
+    let continued = false;
+    const task = runSaga({ dispatch: () => {}, getState: () => ({}), onError }, function* () {
+      const response = yield* fetchSaga("/api/items/42");
+      if (!response.ok) {
+        throw new Error(`Request failed with status ${response.status}`);
+      }
+      continued = true;
+    });
+
+    await vi.waitFor(() => expect(signal).toBeDefined());
+    task.cancel();
+    await task.toPromise();
+
+    expect(continued).toBe(false);
+    expect(onError).not.toHaveBeenCalled();
+  });
+
   it.each(["GET", "POST"])("limits shared signals to delivery and retains independent %s body lifetime", async (method) => {
     const caller = new AbortController();
     const response = new Response("body");
